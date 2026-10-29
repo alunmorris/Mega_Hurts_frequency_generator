@@ -14,6 +14,7 @@
 #include <ch32v20x.h>
 #include <FreqPlan.h>
 
+#include "Clock.h"
 #include "Display.h"
 #include "Input.h"
 #include "Output.h"
@@ -97,6 +98,7 @@ constexpr int kSplashLine2Baseline = 49;
 constexpr int kSplashVersionBaseline = 62;
 constexpr int kErrorTitleBaseline = 30;
 constexpr int kErrorDetailBaseline = 45;
+constexpr int kErrorHintBaseline = 58;
 
 // ---- State ------------------------------------------------------------------
 
@@ -217,6 +219,10 @@ void checkClock() {
   Text clock;
   clock.addUint(SystemCoreClock / kHzPerMHz).add(" MHz");
   drawCentered(kErrorDetailBaseline, clock.buf);
+  if (clock::usesCrystal()) {  // the usual cause: the crystal did not start
+    u8g2_SetFont(oled, kFontSmall);
+    drawCentered(kErrorHintBaseline, "Crystal not running?");
+  }
   u8g2_SendBuffer(oled);
   for (;;) {
   }
@@ -329,6 +335,7 @@ void handleEdit() {
 }  // namespace
 
 int main(void) {
+  clock::begin();  // crystal build only: switch from the internal oscillator
   SystemCoreClockUpdate();
   timebase::begin();
   output::begin();
