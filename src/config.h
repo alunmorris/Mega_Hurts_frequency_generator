@@ -27,8 +27,10 @@ constexpr int ENC_COUNTS_PER_DETENT = 4;  // standard EC11: 4 quadrature edges p
 
 constexpr uint32_t BUTTON_DEBOUNCE_MS = 25;
 
-// Encoder acceleration: milliseconds per detent -> step multiplier.
-// A slow turn is index 0, a fast spin index 3.
-constexpr uint32_t ENC_GAP_MS[3] = {100, 50, 25};  // slower than 100/50/25 ms per click
-constexpr int ENC_FREQ_MULT[4] = {1, 5, 20, 60};
-constexpr int ENC_DUTY_MULT[4] = {1, 2, 5, 10};
+// Encoder acceleration: the time between clicks picks a speed level, and each
+// level multiplies the step. Level 0 is a slow turn, the last level a fast spin.
+constexpr int ENC_SPEED_LEVELS = 4;
+// A gap longer than ENC_GAP_MS[n] (milliseconds per click) is level n
+constexpr uint32_t ENC_GAP_MS[ENC_SPEED_LEVELS - 1] = {100, 50, 25};
+constexpr int ENC_FREQ_MULT[ENC_SPEED_LEVELS] = {1, 5, 20, 60};
+constexpr int ENC_DUTY_MULT[ENC_SPEED_LEVELS] = {1, 2, 5, 10};

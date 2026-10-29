@@ -11,9 +11,10 @@ namespace {
 bool active = false;
 uint32_t activeCounts = 0;  // (psc+1)*(arr+1) of the running configuration
 
-// A configuration this long takes a noticeable time to reach its next update
-// event, so a change is forced through at once instead of waiting for it.
-constexpr uint32_t kSlowCounts = (uint32_t)(fp::kTimerClockHz * 0.05);  // 50 ms
+// A period this long (in timer clocks) takes a noticeable time to reach its next
+// update event, so a change is forced through at once instead of waiting for it.
+constexpr double kSlowPeriodSeconds = 0.05;
+constexpr uint32_t kSlowCounts = (uint32_t)(fp::kTimerClockHz * kSlowPeriodSeconds);
 
 void setPinMode(GPIOMode_TypeDef mode) {
   GPIO_InitTypeDef pin = {};
@@ -63,9 +64,15 @@ void apply(const fp::Plan& plan) {
     TIM_Cmd(TIM3, ENABLE);
     active = true;
   } else {
+    // The three registers are written one after another. If an update event
+    // landed between two writes, one period would run on a mix of old and new
+    // values (a glitch). Holding update events off while writing makes the
+    // change land as a whole at the next one.
+    TIM_UpdateDisableConfig(TIM3, ENABLE);
     TIM_PrescalerConfig(TIM3, plan.psc, TIM_PSCReloadMode_Update);
     TIM_SetAutoreload(TIM3, plan.arr);
     TIM_SetCompare1(TIM3, plan.ccr);
+    TIM_UpdateDisableConfig(TIM3, DISABLE);
     if (activeCounts > kSlowCounts) TIM_GenerateEvent(TIM3, TIM_EventSource_Update);
   }
   activeCounts = counts;

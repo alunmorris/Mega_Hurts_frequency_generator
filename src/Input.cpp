@@ -9,6 +9,15 @@ namespace input {
 
 namespace {
 
+// The encoder timer counts through the full 16-bit range and wraps
+constexpr uint16_t kEncoderCounterMax = 0xFFFF;
+
+// TIM2 input filter: the CHCTLR1 fields IC1F (bits 7:4) and IC2F (bits 15:12),
+// set to their longest setting to reject contact bounce.
+constexpr uint32_t kFilterMax = 0xF;
+constexpr uint32_t kIc1FilterShift = 4;
+constexpr uint32_t kIc2FilterShift = 12;
+
 // ---- Encoder --------------------------------------------------------------
 int32_t freqAcc = 0;
 int32_t dutyAcc = 0;
@@ -16,11 +25,13 @@ uint16_t lastCount = 0;
 int subCounts = 0;          // quadrature edges not yet making a whole detent
 uint32_t lastDetentMs = 0;
 
+// 0 for a slow turn up to ENC_SPEED_LEVELS - 1 for the fastest spin: the first
+// ENC_GAP_MS threshold that the time between clicks is longer than.
 int speedLevel(uint32_t gapMs) {
-  if (gapMs > ENC_GAP_MS[0]) return 0;
-  if (gapMs > ENC_GAP_MS[1]) return 1;
-  if (gapMs > ENC_GAP_MS[2]) return 2;
-  return 3;
+  for (int level = 0; level < ENC_SPEED_LEVELS - 1; level++) {
+    if (gapMs > ENC_GAP_MS[level]) return level;
+  }
+  return ENC_SPEED_LEVELS - 1;
 }
 
 void pollEncoder() {
@@ -94,11 +105,11 @@ void begin() {
 
   TIM_TimeBaseInitTypeDef base;
   TIM_TimeBaseStructInit(&base);
-  base.TIM_Period = 0xFFFF;
+  base.TIM_Period = kEncoderCounterMax;
   base.TIM_Prescaler = 0;
   TIM_TimeBaseInit(TIM2, &base);
   TIM_EncoderInterfaceConfig(TIM2, TIM_EncoderMode_TI12, TIM_ICPolarity_Rising, TIM_ICPolarity_Rising);
-  TIM2->CHCTLR1 |= (0xF << 4) | (0xF << 12);  // longest input filter on both channels
+  TIM2->CHCTLR1 |= (kFilterMax << kIc1FilterShift) | (kFilterMax << kIc2FilterShift);
   TIM_SetCounter(TIM2, 0);
   TIM_Cmd(TIM2, ENABLE);
 }

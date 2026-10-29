@@ -11,6 +11,14 @@ namespace {
 
 u8g2_t u8g2;
 
+// U8g2 delay messages carry their argument in these units
+constexpr uint32_t kNsPerHundredNs = 100;
+constexpr uint32_t kUsPerTenUs = 10;
+
+// For U8X8_MSG_DELAY_I2C the argument is the bus speed in units of 100 kHz.
+// At 100 kHz (argument 1) half a clock period is 5 us; faster buses divide that.
+constexpr uint32_t kI2cHalfPeriodNsAt100kHz = 5000;
+
 void setLine(uint16_t pin, uint8_t level) {
   // Open drain: writing 1 releases the line so the module's pull-up raises it
   if (level) GPIOA->BSHR = pin;
@@ -33,13 +41,10 @@ uint8_t gpioAndDelay(u8x8_t* u8x8, uint8_t msg, uint8_t arg, void* ptr) {
       break;
     }
     case U8X8_MSG_DELAY_NANO: timebase::delayNs(arg); break;
-    case U8X8_MSG_DELAY_100NANO: timebase::delayNs(arg * 100u); break;
-    case U8X8_MSG_DELAY_10MICRO: timebase::delayUs(arg * 10u); break;
+    case U8X8_MSG_DELAY_100NANO: timebase::delayNs(arg * kNsPerHundredNs); break;
+    case U8X8_MSG_DELAY_10MICRO: timebase::delayUs(arg * kUsPerTenUs); break;
     case U8X8_MSG_DELAY_MILLI: timebase::delayMs(arg); break;
-    case U8X8_MSG_DELAY_I2C:
-      // arg is the bus speed in units of 100 kHz: 1 = 5 us half period, 4 = 1.25 us
-      timebase::delayNs(5000u / (arg ? arg : 1));
-      break;
+    case U8X8_MSG_DELAY_I2C: timebase::delayNs(kI2cHalfPeriodNsAt100kHz / (arg ? arg : 1)); break;
     case U8X8_MSG_GPIO_I2C_CLOCK: setLine(PIN_SCL, arg); break;
     case U8X8_MSG_GPIO_I2C_DATA: setLine(PIN_SDA, arg); break;
     default: return 0;
