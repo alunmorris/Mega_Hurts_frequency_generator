@@ -31,6 +31,10 @@ constexpr int kNeighbourSearch = 8;
 // One duty step is this fraction of the period (1%), and at least one count.
 constexpr long kCountsPerDutyStep = 100;
 
+// The units a frequency is shown in, for rounding to a whole number of them
+constexpr double kHzPerKHz = 1e3;
+constexpr double kHzPerMHz = 1e6;
+
 double clampDouble(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 long clampLong(long v, long lo, long hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -141,6 +145,15 @@ Plan stepDuty(const Plan& cur, int units) {
   p.ccr = (uint16_t)clampLong((long)cur.ccr + units * unit, 1, counts - 1);
   p.duty = (double)p.ccr / counts;
   return p;
+}
+
+Plan roundToWholeUnit(const Plan& cur, double duty) {
+  double unit = 1.0;  // Hz
+  if (cur.freq >= kHzPerMHz) unit = kHzPerMHz;
+  else if (cur.freq >= kHzPerKHz) unit = kHzPerKHz;
+
+  const double wholeUnits = (double)roundToLong(cur.freq / unit);
+  return makePlan(wholeUnits * unit, duty);  // makePlan keeps it within the limits
 }
 
 }  // namespace fp

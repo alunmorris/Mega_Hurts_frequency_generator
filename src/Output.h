@@ -1,4 +1,4 @@
-// Square wave on PA6 from TIM3 channel 1 in PWM mode.
+// Square wave on PA7 from TIM3 channel 2 in PWM mode.
 #pragma once
 #include <FreqPlan.h>
 

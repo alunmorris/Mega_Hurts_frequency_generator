@@ -4,10 +4,12 @@
 // is only a starting point: turn the encoder to highlight one and press PUSH to
 // open the tuning screen at that frequency, where the encoder can then move the
 // frequency anywhere from 1 Hz to the maximum.
-// In the edit screens turn to change the value, then:
-//  - PUSH applies it to the output (after a ratio it returns to the frequency screen),
+// In the tuning screens the output follows the encoder at once, with nothing to
+// confirm:
+//  - turning changes the frequency, or the duty on the ratio screen,
+//  - PUSH rounds the frequency to the nearest whole Hz, kHz or MHz,
 //  - RATIO switches between the frequency and the ratio (duty) screens,
-//  - BACK returns to the menu, discarding anything not applied.
+//  - BACK returns to the menu.
 // In the menu BACK switches the output on or off.
 #include <ch32v20x.h>
 #include <FreqPlan.h>
@@ -109,8 +111,7 @@ bool dirty = true;  // the screen needs redrawing
 bool outputOn = false;
 
 double wantDuty = kStartDuty;  // duty the user asked for, kept across frequency changes
-fp::Plan applied;              // what the output is (or will be) running
-fp::Plan pending;              // what is being edited
+fp::Plan plan;                 // the output setting: what is running, or what will run when it is switched on
 
 // ---- Drawing ----------------------------------------------------------------
 
@@ -135,7 +136,7 @@ void drawScrollBar() {
 void drawMenu() {
   Text status;
   if (outputOn) {
-    status.add("ON ").addFreq(applied.freq).add(" ").addFixed(applied.duty * kPercent, 0).add("%");
+    status.add("ON ").addFreq(plan.freq).add(" ").addFixed(plan.duty * kPercent, 0).add("%");
   } else {
     status.add("OUTPUT OFF");
   }
@@ -159,18 +160,14 @@ void drawMenu() {
 // The timer counts per output period: the resolution the duty can be set to
 uint32_t countsPerPeriod(const fp::Plan& plan) { return ((uint32_t)plan.psc + 1) * ((uint32_t)plan.arr + 1); }
 
-bool hasUnappliedChange() {
-  return pending.psc != applied.psc || pending.arr != applied.arr || pending.ccr != applied.ccr;
-}
-
 void drawEdit(bool ratioScreen) {
   Text counts;
-  counts.add("N=").addUint(countsPerPeriod(pending));
+  counts.add("N=").addUint(countsPerPeriod(plan));
   drawHeader(ratioScreen ? "RATIO" : "FREQUENCY", counts.buf);
 
   Text freq, duty;
-  freq.addFreq(pending.freq);
-  duty.addFixed(pending.duty * kPercent, 2).add("%");
+  freq.addFreq(plan.freq);
+  duty.addFixed(plan.duty * kPercent, 2).add("%");
 
   u8g2_SetFont(oled, kFontLarge);
   u8g2_DrawStr(oled, 0, kFreqBaseline, freq.buf);
@@ -184,10 +181,10 @@ void drawEdit(bool ratioScreen) {
   }
 
   Text hint;
-  hint.add(hasUnappliedChange() ? "* " : "  ").add("PUSH=set  RATIO=").add(ratioScreen ? "freq" : "duty");
+  hint.add("PUSH=round  RATIO=").add(ratioScreen ? "freq" : "duty");
   u8g2_SetFont(oled, kFontSmall);
   u8g2_DrawStr(oled, 0, kHintLine1Baseline, hint.buf);
-  u8g2_DrawStr(oled, 0, kHintLine2Baseline, "  BACK=menu");
+  u8g2_DrawStr(oled, 0, kHintLine2Baseline, "BACK=menu");
 }
 
 void draw() {
@@ -227,9 +224,10 @@ void checkClock() {
 
 // ---- Output control -----------------------------------------------------------
 
-void applyPending() {
-  applied = pending;
-  output::apply(applied);
+// Make `newPlan` the output setting, and drive the output from it right away
+void changePlan(const fp::Plan& newPlan) {
+  plan = newPlan;
+  output::apply(plan);
   outputOn = true;
 }
 
@@ -237,19 +235,23 @@ void toggleOutput() {
   if (outputOn) {
     output::stop();
   } else {
-    output::apply(applied);
+    output::apply(plan);
   }
   outputOn = !outputOn;
 }
 
 // ---- Menu -------------------------------------------------------------------
 
-// Open the tuning screen near the chosen band. If the frequency being edited is
-// already inside it, keep that; otherwise start from the band's lower end.
+// Open the tuning screen near the chosen band. If the frequency is already
+// inside it, keep that; otherwise start from the band's lower end. A running
+// output follows the move.
 void enterBand(int index) {
   const Band& band = kBands[index];
-  const bool outside = pending.freq < band.lo * (1 - kBandTolerance) || pending.freq > band.hi * (1 + kBandTolerance);
-  if (outside) pending = fp::makePlan(band.lo, wantDuty);
+  const bool outside = plan.freq < band.lo * (1 - kBandTolerance) || plan.freq > band.hi * (1 + kBandTolerance);
+  if (outside) {
+    plan = fp::makePlan(band.lo, wantDuty);
+    if (outputOn) output::apply(plan);
+  }
   screen = SCREEN_FREQ;
 }
 
@@ -289,23 +291,19 @@ void turnEncoder() {
     const int steps = input::takeFreqSteps();
     input::takeDutySteps();
     if (steps == 0) return;
-    pending = fp::stepFreq(pending, wantDuty, steps, fp::kMinHz, fp::kMaxHz);
+    changePlan(fp::stepFreq(plan, wantDuty, steps, fp::kMinHz, fp::kMaxHz));
   } else {
     const int steps = input::takeDutySteps();
     input::takeFreqSteps();
     if (steps == 0) return;
-    pending = fp::stepDuty(pending, steps);
-    wantDuty = pending.duty;
+    changePlan(fp::stepDuty(plan, steps));
+    wantDuty = plan.duty;
   }
   dirty = true;
 }
 
 void pressPush() {
-  applyPending();
-  if (screen == SCREEN_RATIO) {  // the duty is set, carry on tuning the frequency
-    screen = SCREEN_FREQ;
-    input::flushEncoder();
-  }
+  changePlan(fp::roundToWholeUnit(plan, wantDuty));
   dirty = true;
 }
 
@@ -315,10 +313,7 @@ void pressRatio() {
   dirty = true;
 }
 
-// Leave the edit screens, dropping anything that was not applied
 void pressBack() {
-  pending = applied;
-  wantDuty = applied.duty;
   screen = SCREEN_MENU;
   input::flushEncoder();
   dirty = true;
@@ -342,8 +337,7 @@ int main(void) {
   checkClock();
   showSplash();
 
-  applied = fp::makePlan(kStartFreqHz, wantDuty);
-  pending = applied;
+  plan = fp::makePlan(kStartFreqHz, wantDuty);
 
   for (;;) {
     input::poll();

@@ -9,51 +9,55 @@ namespace input {
 
 namespace {
 
-// The encoder timer counts through the full 16-bit range and wraps
-constexpr uint16_t kEncoderCounterMax = 0xFFFF;
-
-// TIM2 input filter: the CHCTLR1 fields IC1F (bits 7:4) and IC2F (bits 15:12),
-// set to their longest setting to reject contact bounce.
-constexpr uint32_t kFilterMax = 0xF;
-constexpr uint32_t kIc1FilterShift = 4;
-constexpr uint32_t kIc2FilterShift = 12;
-
 // ---- Encoder --------------------------------------------------------------
-int32_t freqAcc = 0;
-int32_t dutyAcc = 0;
-uint16_t lastCount = 0;
-int subCounts = 0;          // quadrature edges not yet making a whole detent
-uint32_t lastDetentMs = 0;
+// Read in software from pin-change interrupts. Each edge on A or B feeds a
+// small state machine; four valid edges make one click (detent).
+
+// Step for each (previous A,B << 2 | new A,B) pair: +1 or -1 for a valid
+// quadrature edge, 0 for no change or a bounce. Increasing is A leading B.
+const int8_t kQuadratureStep[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
+constexpr uint8_t kPairMask = 0x0F;  // keep the previous and new A,B pairs (2 bits each)
+constexpr uint8_t kBitsPerPair = 2;
+
+// Steps accumulated by the interrupt handlers and taken by the main loop
+volatile int32_t freqAcc = 0;
+volatile int32_t dutyAcc = 0;
+
+uint8_t quadratureHistory = 0;  // previous and new A,B pairs
+int edgeCount = 0;              // valid edges not yet making a whole click
+uint32_t lastClickCycles = 0;
+
+uint8_t readEncoderPair() {
+  const uint16_t pins = GPIO_ReadInputData(GPIOA);
+  return ((pins & PIN_ENC_A) ? 2 : 0) | ((pins & PIN_ENC_B) ? 1 : 0);
+}
 
 // 0 for a slow turn up to ENC_SPEED_LEVELS - 1 for the fastest spin: the first
 // ENC_GAP_MS threshold that the time between clicks is longer than.
-int speedLevel(uint32_t gapMs) {
+int speedLevel(uint32_t gapCycles) {
+  const uint32_t cyclesPerMs = timebase::cyclesPerMillisecond();
   for (int level = 0; level < ENC_SPEED_LEVELS - 1; level++) {
-    if (gapMs > ENC_GAP_MS[level]) return level;
+    if (gapCycles > ENC_GAP_MS[level] * cyclesPerMs) return level;
   }
   return ENC_SPEED_LEVELS - 1;
 }
 
-void pollEncoder() {
-  uint16_t count = TIM_GetCounter(TIM2);
-  int16_t delta = (int16_t)(count - lastCount);  // wraps correctly at 16 bits
-  lastCount = count;
-  subCounts += delta;
+// Runs on every edge of encoder A or B
+void onEncoderEdge() {
+  quadratureHistory = ((quadratureHistory << kBitsPerPair) | readEncoderPair()) & kPairMask;
+  edgeCount += kQuadratureStep[quadratureHistory];
+  if (edgeCount > -ENC_COUNTS_PER_DETENT && edgeCount < ENC_COUNTS_PER_DETENT) return;
 
-  int detents = subCounts / ENC_COUNTS_PER_DETENT;
-  if (detents == 0) return;
-  subCounts -= detents * ENC_COUNTS_PER_DETENT;
-  if (ENC_REVERSE) detents = -detents;
+  int direction = edgeCount > 0 ? 1 : -1;
+  edgeCount = 0;
+  if (ENC_REVERSE) direction = -direction;
 
-  // Several clicks since the last poll (the display blocks for a while) means
-  // a fast turn, so divide the elapsed time between them.
-  uint32_t now = timebase::millis();
-  uint32_t clicks = detents < 0 ? -detents : detents;
-  int level = speedLevel((now - lastDetentMs) / clicks);
-  lastDetentMs = now;
+  const uint32_t now = timebase::cycles();
+  const int level = speedLevel(now - lastClickCycles);
+  lastClickCycles = now;
 
-  freqAcc += detents * ENC_FREQ_MULT[level];
-  dutyAcc += detents * ENC_DUTY_MULT[level];
+  freqAcc += direction * ENC_FREQ_MULT[level];
+  dutyAcc += direction * ENC_DUTY_MULT[level];
 }
 
 // ---- Buttons ----------------------------------------------------------------
@@ -85,17 +89,34 @@ void pollButtons() {
   }
 }
 
-int take(int32_t& acc) {
-  int v = (int)acc;
+// Read and clear an accumulator the interrupt handlers add to
+int take(volatile int32_t& acc) {
+  __disable_irq();
+  const int v = (int)acc;
   acc = 0;
+  __enable_irq();
   return v;
+}
+
+void enableEncoderInterrupts() {
+  GPIO_EXTILineConfig(GPIO_PortSourceGPIOA, ENC_A_PIN_SOURCE);
+  GPIO_EXTILineConfig(GPIO_PortSourceGPIOA, ENC_B_PIN_SOURCE);
+
+  EXTI_InitTypeDef lines = {};
+  lines.EXTI_Line = ENC_A_EXTI_LINE | ENC_B_EXTI_LINE;
+  lines.EXTI_Mode = EXTI_Mode_Interrupt;
+  lines.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
+  lines.EXTI_LineCmd = ENABLE;
+  EXTI_Init(&lines);
+
+  NVIC_EnableIRQ(EXTI0_IRQn);    // line 0
+  NVIC_EnableIRQ(EXTI9_5_IRQn);  // lines 5 to 9
 }
 
 }  // namespace
 
 void begin() {
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_AFIO, ENABLE);
-  RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);
 
   GPIO_InitTypeDef pins = {};
   pins.GPIO_Pin = PIN_ENC_A | PIN_ENC_B | PIN_BTN_PUSH | PIN_BTN_RATIO | PIN_BTN_BACK;
@@ -103,21 +124,12 @@ void begin() {
   pins.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOA, &pins);
 
-  TIM_TimeBaseInitTypeDef base;
-  TIM_TimeBaseStructInit(&base);
-  base.TIM_Period = kEncoderCounterMax;
-  base.TIM_Prescaler = 0;
-  TIM_TimeBaseInit(TIM2, &base);
-  TIM_EncoderInterfaceConfig(TIM2, TIM_EncoderMode_TI12, TIM_ICPolarity_Rising, TIM_ICPolarity_Rising);
-  TIM2->CHCTLR1 |= (kFilterMax << kIc1FilterShift) | (kFilterMax << kIc2FilterShift);
-  TIM_SetCounter(TIM2, 0);
-  TIM_Cmd(TIM2, ENABLE);
+  quadratureHistory = readEncoderPair();
+  lastClickCycles = timebase::cycles();
+  enableEncoderInterrupts();
 }
 
-void poll() {
-  pollEncoder();
-  pollButtons();
-}
+void poll() { pollButtons(); }
 
 bool pressed(Button b) {
   bool p = buttons[b].press;
@@ -134,3 +146,21 @@ void flushEncoder() {
 }
 
 }  // namespace input
+
+// Interrupt handlers: the names are the vector table entries in the startup
+// code. The attribute matches the hardware interrupt stacking it turns on.
+extern "C" {
+
+void EXTI0_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void EXTI0_IRQHandler(void) {
+  EXTI_ClearITPendingBit(ENC_A_EXTI_LINE);
+  input::onEncoderEdge();
+}
+
+void EXTI9_5_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void EXTI9_5_IRQHandler(void) {
+  EXTI_ClearITPendingBit(ENC_B_EXTI_LINE);
+  input::onEncoderEdge();
+}
+
+}  // extern "C"

@@ -78,6 +78,48 @@ void test_stepping_lands_exactly_on_round_frequencies() {
   TEST_ASSERT_DOUBLE_WITHIN(1e-4, 35.0, p.freq);
 }
 
+void test_rounding_goes_to_the_nearest_whole_unit() {
+  // Whole Hz below 1 kHz, whole kHz below 1 MHz, whole MHz above
+  Plan p = roundToWholeUnit(makePlan(1234.56, 0.5), 0.5);  // 1.23456 kHz -> 1 kHz
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 1000.0, p.freq);
+
+  p = roundToWholeUnit(makePlan(200278.0, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 200e3, p.freq);
+
+  p = roundToWholeUnit(makePlan(5.2e6, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-3, 5e6, p.freq);
+
+  p = roundToWholeUnit(makePlan(123.56, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-3, 124.0, p.freq);
+
+  p = roundToWholeUnit(makePlan(1.4, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 1.0, p.freq);
+}
+
+void test_rounding_carries_into_the_next_unit() {
+  Plan p = roundToWholeUnit(makePlan(999.7, 0.5), 0.5);  // 999.7 Hz -> 1000 Hz
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 1000.0, p.freq);
+  p = roundToWholeUnit(makePlan(999600.0, 0.5), 0.5);  // 999.6 kHz -> 1000 kHz
+  TEST_ASSERT_DOUBLE_WITHIN(1e-3, 1e6, p.freq);
+}
+
+void test_rounding_keeps_whole_values_and_the_duty() {
+  Plan p = makePlan(200e3, 0.25);
+  Plan r = roundToWholeUnit(p, 0.25);
+  TEST_ASSERT_EQUAL_UINT16(p.arr, r.arr);
+  TEST_ASSERT_EQUAL_UINT16(p.psc, r.psc);
+  TEST_ASSERT_EQUAL_UINT16(p.ccr, r.ccr);
+  p = roundToWholeUnit(makePlan(31e3 + 400, 0.8), 0.8);
+  TEST_ASSERT_DOUBLE_WITHIN(0.01, 0.8, p.duty);
+}
+
+void test_rounding_stays_within_the_limits() {
+  Plan p = roundToWholeUnit(makePlan(kMaxHz, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-3, kMaxHz, p.freq);
+  p = roundToWholeUnit(makePlan(kMinHz, 0.5), 0.5);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-6, kMinHz, p.freq);
+}
+
 void test_max_frequency_and_clamping() {
   Plan p = makePlan(1e9, 0.5);
   TEST_ASSERT_DOUBLE_WITHIN(1e-6, kMaxHz, p.freq);
@@ -168,6 +210,10 @@ int main() {
   RUN_TEST(test_decade_boundaries_are_exact);
   RUN_TEST(test_round_megahertz_values_are_exact);
   RUN_TEST(test_stepping_lands_exactly_on_round_frequencies);
+  RUN_TEST(test_rounding_goes_to_the_nearest_whole_unit);
+  RUN_TEST(test_rounding_carries_into_the_next_unit);
+  RUN_TEST(test_rounding_keeps_whole_values_and_the_duty);
+  RUN_TEST(test_rounding_stays_within_the_limits);
   RUN_TEST(test_max_frequency_and_clamping);
   RUN_TEST(test_duty_never_reaches_0_or_100_percent);
   RUN_TEST(test_stepping_up_covers_whole_range_monotonically);

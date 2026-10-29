@@ -24,11 +24,13 @@ uint32_t lastCycles = 0;
 uint32_t remainder = 0;  // cycles not yet making a whole millisecond
 uint32_t ms = 0;
 
+}  // namespace
+
 // Low 32 bits of the counter: wraps every ~30 s at 144 MHz, which unsigned
 // subtraction copes with as long as millis() is called more often than that.
-inline uint32_t cycles() { return (uint32_t)SysTick->CNT; }
+uint32_t cycles() { return (uint32_t)SysTick->CNT; }
 
-}  // namespace
+uint32_t cyclesPerMillisecond() { return cyclesPerMs; }
 
 void begin() {
   cyclesPerUs = SystemCoreClock / kUsPerSecond;

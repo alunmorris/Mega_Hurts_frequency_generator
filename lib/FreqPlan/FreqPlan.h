@@ -35,4 +35,9 @@ Plan stepFreq(const Plan& cur, double duty, int units, double lo, double hi);
 // Move the duty by `units`, each 1% of the period (at least one count).
 Plan stepDuty(const Plan& cur, int units);
 
+// Round the frequency to the nearest whole number in the unit it is shown in:
+// whole Hz below 1 kHz, whole kHz below 1 MHz, whole MHz from there up.
+// `duty` is the duty the user wants kept.
+Plan roundToWholeUnit(const Plan& cur, double duty);
+
 }  // namespace fp

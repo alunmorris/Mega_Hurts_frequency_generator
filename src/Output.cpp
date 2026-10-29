@@ -55,9 +55,9 @@ void apply(const fp::Plan& plan) {
     oc.TIM_OutputState = TIM_OutputState_Enable;
     oc.TIM_OCPolarity = TIM_OCPolarity_High;
     oc.TIM_Pulse = plan.ccr;
-    TIM_OC1Init(TIM3, &oc);
+    TIM_OC2Init(TIM3, &oc);
     // Period, prescaler and compare all change together at the next update
-    TIM_OC1PreloadConfig(TIM3, TIM_OCPreload_Enable);
+    TIM_OC2PreloadConfig(TIM3, TIM_OCPreload_Enable);
     TIM_ARRPreloadConfig(TIM3, ENABLE);
 
     setPinMode(GPIO_Mode_AF_PP);  // hand the pin to the timer
@@ -71,7 +71,7 @@ void apply(const fp::Plan& plan) {
     TIM_UpdateDisableConfig(TIM3, ENABLE);
     TIM_PrescalerConfig(TIM3, plan.psc, TIM_PSCReloadMode_Update);
     TIM_SetAutoreload(TIM3, plan.arr);
-    TIM_SetCompare1(TIM3, plan.ccr);
+    TIM_SetCompare2(TIM3, plan.ccr);
     TIM_UpdateDisableConfig(TIM3, DISABLE);
     if (activeCounts > kSlowCounts) TIM_GenerateEvent(TIM3, TIM_EventSource_Update);
   }
