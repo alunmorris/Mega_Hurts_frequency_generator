@@ -1,6 +1,7 @@
 // Square wave generator: CH32V203F6P6 + SH1106 OLED + EC11 encoder + 1 button.
 //
-// After a splash screen the menu lists frequency bands, a decade each. A band
+// After a splash screen the menu shows the frequency bands, a decade each, in a
+// grid of two columns by four rows ("1Hz+" starts at 1 Hz, and so on). A band
 // is only a starting point: turn the encoder to highlight one and press PUSH to
 // open the tuning screen at that frequency, where the encoder can then move the
 // frequency anywhere from 1 Hz to the maximum.
@@ -42,14 +43,14 @@ struct Band {
 };
 
 const Band kBands[] = {
-    {"1Hz - 10Hz", 1.0, 10.0},
-    {"10Hz - 100Hz", 10.0, 100.0},
-    {"100Hz - 1kHz", 100.0, 1e3},
-    {"1kHz - 10kHz", 1e3, 10e3},
-    {"10kHz - 100kHz", 10e3, 100e3},
-    {"100kHz - 1MHz", 100e3, 1e6},
-    {"1MHz - 10MHz", 1e6, 10e6},
-    {"10MHz - 30MHz", 10e6, fp::kMaxHz},
+    {"1Hz+", 1.0, 10.0},
+    {"10Hz+", 10.0, 100.0},
+    {"100Hz+", 100.0, 1e3},
+    {"1kHz+", 1e3, 10e3},
+    {"10kHz+", 10e3, 100e3},
+    {"100kHz+", 100e3, 1e6},
+    {"1MHz+", 1e6, 10e6},
+    {"10MHz+", 10e6, fp::kMaxHz},
 };
 constexpr int kBandCount = sizeof(kBands) / sizeof(kBands[0]);
 
@@ -66,19 +67,15 @@ const uint8_t* const kFontLarge = u8g2_font_9x15_tr;
 constexpr int kHeaderBaseline = 8;
 constexpr int kHeaderRuleY = 11;
 
-// Menu: kMenuRows items fit below the header, with a scroll bar down the right edge
-constexpr int kMenuRows = 5;
-constexpr int kMenuFirstBaseline = 22;
-constexpr int kMenuRowHeight = 10;
-constexpr int kMenuTextX = 4;
+// Menu: the bands in a grid, filled across each row in turn
+constexpr int kMenuColumns = 2;
+constexpr int kMenuFirstBaseline = 24;
+constexpr int kMenuRowHeight = 12;
+constexpr int kMenuColumnWidth = kScreenWidth / kMenuColumns;
+constexpr int kMenuTextInset = 6;                // gap between the cell's left edge and its text
 constexpr int kMenuHighlightAboveBaseline = 9;  // the highlight bar starts this far above the text
-constexpr int kMenuHighlightHeight = 11;
-constexpr int kScrollTrackX = 126;
-constexpr int kScrollTrackTop = 14;
-constexpr int kScrollTrackHeight = 50;
-constexpr int kScrollThumbX = 125;
-constexpr int kScrollThumbWidth = 3;
-constexpr int kMenuHighlightWidth = kScrollThumbX - 2;  // stops short of the scroll bar
+constexpr int kMenuHighlightHeight = 12;
+constexpr int kMenuHighlightMargin = 2;  // gap between the highlight and the neighbouring cell
 
 // Edit screens: the frequency, then the duty on the line below
 constexpr int kFreqBaseline = 30;
@@ -107,7 +104,6 @@ u8g2_t* oled;
 
 Screen screen = SCREEN_MENU;
 int menuIndex = 0;  // highlighted band
-int menuTop = 0;    // first band shown
 bool dirty = true;  // the screen needs redrawing
 bool outputOn = false;
 
@@ -127,13 +123,6 @@ void drawCentered(int baseline, const char* text) {
   u8g2_DrawStr(oled, (kScreenWidth - u8g2_GetStrWidth(oled, text)) / 2, baseline, text);
 }
 
-void drawScrollBar() {
-  const int thumbHeight = kScrollTrackHeight * kMenuRows / kBandCount;
-  const int thumbTop = kScrollTrackTop + menuTop * (kScrollTrackHeight - thumbHeight) / (kBandCount - kMenuRows);
-  u8g2_DrawVLine(oled, kScrollTrackX, kScrollTrackTop, kScrollTrackHeight);
-  u8g2_DrawBox(oled, kScrollThumbX, thumbTop, kScrollThumbWidth, thumbHeight);
-}
-
 void drawMenu() {
   Text status;
   if (outputOn) {
@@ -144,18 +133,17 @@ void drawMenu() {
   drawHeader(status.buf, "");
 
   u8g2_SetFont(oled, kFontMedium);
-  for (int row = 0; row < kMenuRows; row++) {
-    const int band = menuTop + row;
-    const int baseline = kMenuFirstBaseline + row * kMenuRowHeight;
-    const bool selected = band == menuIndex;
-    if (selected) {
-      u8g2_DrawBox(oled, 0, baseline - kMenuHighlightAboveBaseline, kMenuHighlightWidth, kMenuHighlightHeight);
+  for (int band = 0; band < kBandCount; band++) {
+    const int cellX = (band % kMenuColumns) * kMenuColumnWidth;
+    const int baseline = kMenuFirstBaseline + (band / kMenuColumns) * kMenuRowHeight;
+    if (band == menuIndex) {
+      u8g2_DrawBox(oled, cellX + kMenuHighlightMargin, baseline - kMenuHighlightAboveBaseline,
+                   kMenuColumnWidth - 2 * kMenuHighlightMargin, kMenuHighlightHeight);
       u8g2_SetDrawColor(oled, 0);  // draw the text dark on the highlight
     }
-    u8g2_DrawStr(oled, kMenuTextX, baseline, kBands[band].label);
+    u8g2_DrawStr(oled, cellX + kMenuTextInset, baseline, kBands[band].label);
     u8g2_SetDrawColor(oled, 1);
   }
-  drawScrollBar();
 }
 
 // The timer counts per output period: the resolution the duty can be set to
@@ -260,13 +248,11 @@ void enterBand(int index) {
   screen = SCREEN_FREQ;
 }
 
-// Move the highlight one band up or down, scrolling the list to keep it visible
+// Move the highlight to the previous or next band
 void moveMenuSelection(int direction) {
   menuIndex += direction;
   if (menuIndex < 0) menuIndex = 0;
   if (menuIndex >= kBandCount) menuIndex = kBandCount - 1;
-  if (menuIndex < menuTop) menuTop = menuIndex;
-  if (menuIndex >= menuTop + kMenuRows) menuTop = menuIndex - kMenuRows + 1;
 }
 
 void handleMenu() {
