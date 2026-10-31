@@ -109,7 +109,7 @@ void enableEncoderInterrupts() {
   lines.EXTI_LineCmd = ENABLE;
   EXTI_Init(&lines);
 
-  NVIC_EnableIRQ(EXTI0_IRQn);    // line 0
+  NVIC_EnableIRQ(EXTI4_IRQn);    // line 4
   NVIC_EnableIRQ(EXTI9_5_IRQn);  // lines 5 to 9
 }
 
@@ -151,8 +151,8 @@ void flushEncoder() {
 // code. The attribute matches the hardware interrupt stacking it turns on.
 extern "C" {
 
-void EXTI0_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
-void EXTI0_IRQHandler(void) {
+void EXTI4_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
+void EXTI4_IRQHandler(void) {
   EXTI_ClearITPendingBit(ENC_A_EXTI_LINE);
   input::onEncoderEdge();
 }
