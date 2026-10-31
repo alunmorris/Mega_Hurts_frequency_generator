@@ -1,4 +1,4 @@
-// Square wave generator: CH32V203F6P6 + SH1106 OLED + EC11 encoder + 3 buttons.
+// Square wave generator: CH32V203F6P6 + SH1106 OLED + EC11 encoder + 1 button.
 //
 // After a splash screen the menu lists frequency bands, a decade each. A band
 // is only a starting point: turn the encoder to highlight one and press PUSH to
@@ -7,10 +7,9 @@
 // In the tuning screens the output follows the encoder at once, with nothing to
 // confirm:
 //  - turning changes the frequency, or the duty on the ratio screen,
-//  - PUSH rounds the frequency to the nearest whole Hz, kHz or MHz,
-//  - RATIO switches between the frequency and the ratio (duty) screens,
-//  - BACK returns to the menu.
-// In the menu BACK switches the output on or off.
+//  - a short PUSH switches between the frequency and the ratio (duty) screens,
+//  - a long PUSH returns to the menu.
+// In the menu a long PUSH switches the output on or off.
 #include <ch32v20x.h>
 #include <FreqPlan.h>
 
@@ -183,10 +182,10 @@ void drawEdit(bool ratioScreen) {
   }
 
   Text hint;
-  hint.add("PUSH=round  RATIO=").add(ratioScreen ? "freq" : "duty");
+  hint.add("PUSH=").add(ratioScreen ? "freq" : "ratio");
   u8g2_SetFont(oled, kFontSmall);
   u8g2_DrawStr(oled, 0, kHintLine1Baseline, hint.buf);
-  u8g2_DrawStr(oled, 0, kHintLine2Baseline, "BACK=menu");
+  u8g2_DrawStr(oled, 0, kHintLine2Baseline, "hold PUSH=menu");
 }
 
 void draw() {
@@ -276,16 +275,19 @@ void handleMenu() {
     moveMenuSelection(turn > 0 ? 1 : -1);  // one band per turn, however fast
     dirty = true;
   }
-  if (input::pressed(input::BTN_PUSH)) {
-    enterBand(menuIndex);
-    input::flushEncoder();
-    dirty = true;
+  switch (input::takePush()) {
+    case input::PRESS_SHORT:
+      enterBand(menuIndex);
+      input::flushEncoder();
+      dirty = true;
+      break;
+    case input::PRESS_LONG:
+      toggleOutput();
+      dirty = true;
+      break;
+    case input::PRESS_NONE:
+      break;
   }
-  if (input::pressed(input::BTN_BACK)) {
-    toggleOutput();
-    dirty = true;
-  }
-  input::pressed(input::BTN_RATIO);  // no meaning in the menu
 }
 
 // ---- Edit screens -------------------------------------------------------------
@@ -308,11 +310,6 @@ void turnEncoder() {
   dirty = true;
 }
 
-void pressPush() {
-  changePlan(fp::roundToWholeUnit(plan, wantDuty));
-  dirty = true;
-}
-
 void pressRatio() {
   screen = screen == SCREEN_FREQ ? SCREEN_RATIO : SCREEN_FREQ;
   input::flushEncoder();
@@ -327,9 +324,11 @@ void pressBack() {
 
 void handleEdit() {
   turnEncoder();
-  if (input::pressed(input::BTN_PUSH)) pressPush();
-  if (input::pressed(input::BTN_RATIO)) pressRatio();
-  if (input::pressed(input::BTN_BACK)) pressBack();
+  switch (input::takePush()) {
+    case input::PRESS_SHORT: pressRatio(); break;
+    case input::PRESS_LONG: pressBack(); break;
+    case input::PRESS_NONE: break;
+  }
 }
 
 }  // namespace

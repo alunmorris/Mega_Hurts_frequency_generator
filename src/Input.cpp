@@ -60,32 +60,34 @@ void onEncoderEdge() {
   dutyAcc += direction * ENC_DUTY_MULT[level];
 }
 
-// ---- Buttons ----------------------------------------------------------------
-struct ButtonState {
-  uint16_t pin;
-  bool raw;        // last raw reading, true = down
-  bool stable;     // debounced state
-  bool press;      // latched press event
-  uint32_t changedAt;
-};
+// ---- PUSH button ----------------------------------------------------------------
+// A short press is only known on release, a long press as soon as the hold is
+// long enough (the release after it is then ignored).
+bool pushRaw = false;     // last raw reading, true = down
+bool pushStable = false;  // debounced state
+bool pushLongFired = false;
+uint32_t pushChangedAt = 0;
+uint32_t pushDownAt = 0;
+Press pushEvent = PRESS_NONE;
 
-ButtonState buttons[BTN_COUNT] = {
-    {PIN_BTN_PUSH, false, false, false, 0},
-    {PIN_BTN_RATIO, false, false, false, 0},
-    {PIN_BTN_BACK, false, false, false, 0},
-};
-
-void pollButtons() {
-  uint32_t now = timebase::millis();
-  for (auto& b : buttons) {
-    bool down = GPIO_ReadInputDataBit(GPIOA, b.pin) == Bit_RESET;
-    if (down != b.raw) {
-      b.raw = down;
-      b.changedAt = now;
-    } else if (down != b.stable && now - b.changedAt >= BUTTON_DEBOUNCE_MS) {
-      b.stable = down;
-      if (down) b.press = true;
+void pollPush() {
+  const uint32_t now = timebase::millis();
+  const bool down = GPIO_ReadInputDataBit(GPIOA, PIN_BTN_PUSH) == Bit_RESET;
+  if (down != pushRaw) {
+    pushRaw = down;
+    pushChangedAt = now;
+  } else if (down != pushStable && now - pushChangedAt >= BUTTON_DEBOUNCE_MS) {
+    pushStable = down;
+    if (down) {
+      pushDownAt = now;
+      pushLongFired = false;
+    } else if (!pushLongFired) {
+      pushEvent = PRESS_SHORT;
     }
+  }
+  if (pushStable && !pushLongFired && now - pushDownAt >= BUTTON_LONG_PRESS_MS) {
+    pushLongFired = true;
+    pushEvent = PRESS_LONG;
   }
 }
 
@@ -119,7 +121,7 @@ void begin() {
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_AFIO, ENABLE);
 
   GPIO_InitTypeDef pins = {};
-  pins.GPIO_Pin = PIN_ENC_A | PIN_ENC_B | PIN_BTN_PUSH | PIN_BTN_RATIO | PIN_BTN_BACK;
+  pins.GPIO_Pin = PIN_ENC_A | PIN_ENC_B | PIN_BTN_PUSH;
   pins.GPIO_Mode = GPIO_Mode_IPU;  // input with pull-up, switches go to GND
   pins.GPIO_Speed = GPIO_Speed_50MHz;
   GPIO_Init(GPIOA, &pins);
@@ -129,11 +131,11 @@ void begin() {
   enableEncoderInterrupts();
 }
 
-void poll() { pollButtons(); }
+void poll() { pollPush(); }
 
-bool pressed(Button b) {
-  bool p = buttons[b].press;
-  buttons[b].press = false;
+Press takePush() {
+  const Press p = pushEvent;
+  pushEvent = PRESS_NONE;
   return p;
 }
 

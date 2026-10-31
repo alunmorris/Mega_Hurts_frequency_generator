@@ -5,11 +5,11 @@
 
 namespace input {
 
-enum Button : uint8_t { BTN_PUSH, BTN_RATIO, BTN_BACK, BTN_COUNT };
+enum Press : uint8_t { PRESS_NONE, PRESS_SHORT, PRESS_LONG };
 
 void begin();
-void poll();                  // call every loop: reads the encoder, debounces buttons
-bool pressed(Button b);       // true once per press
+void poll();                  // call every loop: reads the encoder, debounces PUSH
+Press takePush();             // the PUSH press since last call: short on release, long once held long enough
 int takeFreqSteps();          // signed detents since last call, accelerated for frequency
 int takeDutySteps();          // same, with gentler acceleration for duty
 void flushEncoder();          // forget any pending rotation
