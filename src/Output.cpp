@@ -33,7 +33,7 @@ void idleLow() {
 
 void begin() {
   RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA | RCC_APB2Periph_AFIO, ENABLE);
-  RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM3, ENABLE);
+  RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);
   idleLow();
   active = false;
 }
@@ -47,7 +47,7 @@ void apply(const fp::Plan& plan) {
     base.TIM_Period = plan.arr;
     base.TIM_Prescaler = plan.psc;
     base.TIM_CounterMode = TIM_CounterMode_Up;
-    TIM_TimeBaseInit(TIM3, &base);
+    TIM_TimeBaseInit(TIM2, &base);
 
     TIM_OCInitTypeDef oc;
     TIM_OCStructInit(&oc);
@@ -55,32 +55,32 @@ void apply(const fp::Plan& plan) {
     oc.TIM_OutputState = TIM_OutputState_Enable;
     oc.TIM_OCPolarity = TIM_OCPolarity_High;
     oc.TIM_Pulse = plan.ccr;
-    TIM_OC2Init(TIM3, &oc);
+    TIM_OC1Init(TIM2, &oc);
     // Period, prescaler and compare all change together at the next update
-    TIM_OC2PreloadConfig(TIM3, TIM_OCPreload_Enable);
-    TIM_ARRPreloadConfig(TIM3, ENABLE);
+    TIM_OC1PreloadConfig(TIM2, TIM_OCPreload_Enable);
+    TIM_ARRPreloadConfig(TIM2, ENABLE);
 
     setPinMode(GPIO_Mode_AF_PP);  // hand the pin to the timer
-    TIM_Cmd(TIM3, ENABLE);
+    TIM_Cmd(TIM2, ENABLE);
     active = true;
   } else {
     // The three registers are written one after another. If an update event
     // landed between two writes, one period would run on a mix of old and new
     // values (a glitch). Holding update events off while writing makes the
     // change land as a whole at the next one.
-    TIM_UpdateDisableConfig(TIM3, ENABLE);
-    TIM_PrescalerConfig(TIM3, plan.psc, TIM_PSCReloadMode_Update);
-    TIM_SetAutoreload(TIM3, plan.arr);
-    TIM_SetCompare2(TIM3, plan.ccr);
-    TIM_UpdateDisableConfig(TIM3, DISABLE);
-    if (activeCounts > kSlowCounts) TIM_GenerateEvent(TIM3, TIM_EventSource_Update);
+    TIM_UpdateDisableConfig(TIM2, ENABLE);
+    TIM_PrescalerConfig(TIM2, plan.psc, TIM_PSCReloadMode_Update);
+    TIM_SetAutoreload(TIM2, plan.arr);
+    TIM_SetCompare1(TIM2, plan.ccr);
+    TIM_UpdateDisableConfig(TIM2, DISABLE);
+    if (activeCounts > kSlowCounts) TIM_GenerateEvent(TIM2, TIM_EventSource_Update);
   }
   activeCounts = counts;
 }
 
 void stop() {
   if (!active) return;
-  TIM_Cmd(TIM3, DISABLE);
+  TIM_Cmd(TIM2, DISABLE);
   idleLow();
   active = false;
 }

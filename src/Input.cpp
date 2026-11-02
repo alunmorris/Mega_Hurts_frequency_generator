@@ -111,8 +111,7 @@ void enableEncoderInterrupts() {
   lines.EXTI_LineCmd = ENABLE;
   EXTI_Init(&lines);
 
-  NVIC_EnableIRQ(EXTI4_IRQn);    // line 4
-  NVIC_EnableIRQ(EXTI9_5_IRQn);  // lines 5 to 9
+  NVIC_EnableIRQ(EXTI9_5_IRQn);  // lines 5 to 9: both encoder lines
 }
 
 }  // namespace
@@ -153,16 +152,17 @@ void flushEncoder() {
 // code. The attribute matches the hardware interrupt stacking it turns on.
 extern "C" {
 
-void EXTI4_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
-void EXTI4_IRQHandler(void) {
-  EXTI_ClearITPendingBit(ENC_A_EXTI_LINE);
-  input::onEncoderEdge();
-}
-
 void EXTI9_5_IRQHandler(void) __attribute__((interrupt("WCH-Interrupt-fast")));
 void EXTI9_5_IRQHandler(void) {
-  EXTI_ClearITPendingBit(ENC_B_EXTI_LINE);
-  input::onEncoderEdge();
+  // One vector serves both encoder lines; handle whichever fired
+  if (EXTI_GetITStatus(ENC_A_EXTI_LINE) != RESET) {
+    EXTI_ClearITPendingBit(ENC_A_EXTI_LINE);
+    input::onEncoderEdge();
+  }
+  if (EXTI_GetITStatus(ENC_B_EXTI_LINE) != RESET) {
+    EXTI_ClearITPendingBit(ENC_B_EXTI_LINE);
+    input::onEncoderEdge();
+  }
 }
 
 }  // extern "C"
