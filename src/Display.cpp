@@ -52,6 +52,38 @@ uint8_t gpioAndDelay(u8x8_t* u8x8, uint8_t msg, uint8_t arg, void* ptr) {
   return 1;
 }
 
+// ---- Burn-in protection -------------------------------------------------------
+// The panel's polarity flips on every power-on, so no pixel is lit for good.
+// Which way it is next has to survive power-off, so it lives in flash: the top
+// page is a log with one halfword written per power-on. Erased halfwords read
+// 0xFFFF, so the number of used ones is the number of earlier power-ons, and its
+// parity is this one's polarity. The page is only erased when the log is full.
+constexpr uint32_t kLogPage = 0x08007C00;  // last 1 KB of the 32 KB flash, clear of the program
+constexpr uint32_t kLogSlots = 512;        // halfwords in the page
+constexpr uint16_t kErasedSlot = 0xFFFF;
+constexpr uint16_t kUsedSlot = 0x0000;
+
+// Record this power-on and say whether the display should be inverted for it
+bool nextPowerOnInverted() {
+  const volatile uint16_t* log = (const volatile uint16_t*)kLogPage;
+  uint32_t used = 0;
+  while (used < kLogSlots && log[used] != kErasedSlot) used++;
+  const bool inverted = used % 2 == 1;
+
+  FLASH_Unlock();
+  FLASH_ClearFlag(FLASH_FLAG_BSY | FLASH_FLAG_EOP | FLASH_FLAG_WRPRTERR);
+  if (used == kLogSlots) {
+    FLASH_ErasePage(kLogPage);
+    used = 0;
+  }
+  FLASH_ProgramHalfWord(kLogPage + used * sizeof(uint16_t), kUsedSlot);
+  FLASH_Lock();
+  return inverted;
+}
+
+constexpr uint8_t kCmdNormalDisplay = 0xA6;
+constexpr uint8_t kCmdInvertedDisplay = 0xA7;
+
 }  // namespace
 
 u8g2_t* begin() {
@@ -63,6 +95,7 @@ u8g2_t* begin() {
   u8g2_SetupBuffer(&u8g2, buf, tileBufHeight, u8g2_ll_hvline_vertical_top_lsb, U8G2_R0);
 
   u8g2_InitDisplay(&u8g2);
+  u8g2_SendF(&u8g2, "c", nextPowerOnInverted() ? kCmdInvertedDisplay : kCmdNormalDisplay);
   u8g2_SetPowerSave(&u8g2, 0);
   return &u8g2;
 }
