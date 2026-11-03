@@ -1,5 +1,5 @@
-// Rotary encoder (TIM2 hardware quadrature decoder, with speed-based
-// acceleration) and debounced push buttons.
+// Rotary encoder (read in software from pin-change interrupts, with speed-based
+// acceleration) and the debounced PUSH button.
 #pragma once
 #include <stdint.h>
 

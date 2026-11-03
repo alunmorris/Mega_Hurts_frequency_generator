@@ -37,7 +37,8 @@ Plan stepDuty(const Plan& cur, int units);
 
 // Round the frequency to the nearest whole number in the unit it is shown in:
 // whole Hz below 1 kHz, whole kHz below 1 MHz, whole MHz from there up.
-// `duty` is the duty the user wants kept.
+// `duty` is the duty the user wants kept. The firmware no longer calls this (PUSH
+// now switches screens instead of rounding); it is kept, with its tests.
 Plan roundToWholeUnit(const Plan& cur, double duty);
 
 }  // namespace fp

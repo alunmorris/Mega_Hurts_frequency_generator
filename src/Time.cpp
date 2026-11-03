@@ -26,7 +26,7 @@ uint32_t ms = 0;
 
 }  // namespace
 
-// Low 32 bits of the counter: wraps every ~30 s at 144 MHz, which unsigned
+// Low 32 bits of the counter: wraps every ~35 s at 120 MHz, which unsigned
 // subtraction copes with as long as millis() is called more often than that.
 uint32_t cycles() { return (uint32_t)SysTick->CNT; }
 
