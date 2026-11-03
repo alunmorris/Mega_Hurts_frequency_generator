@@ -186,10 +186,10 @@ void draw() {
 void showSplash() {
   u8g2_ClearBuffer(oled);
   u8g2_SetFont(oled, kFontLarge);
-  drawCentered(kSplashTitleBaseline, "YAFG");
+  drawCentered(kSplashTitleBaseline, "Mega Hurts");
   u8g2_SetFont(oled, kFontMedium);
-  drawCentered(kSplashLine1Baseline, "Yet Another");
-  drawCentered(kSplashLine2Baseline, "Frequence Generator");
+  drawCentered(kSplashLine1Baseline, "Frequency");
+  drawCentered(kSplashLine2Baseline, "Generator");
   u8g2_SetFont(oled, kFontSmall);
   drawCentered(kSplashVersionBaseline, "Version0.1");
   u8g2_SendBuffer(oled);

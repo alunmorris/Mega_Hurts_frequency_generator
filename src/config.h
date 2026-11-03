@@ -1,4 +1,4 @@
-// Board wiring and tunables for the CH32V203F6P6 frequency generator.
+// Board wiring and tunables for the CH32V203F6P6 Mega_Hurts frequency generator.
 #pragma once
 #include <ch32v20x.h>
 
