@@ -19,7 +19,8 @@ a rotary encoder with a push button and a 128x64 SH1106 OLED.
 | USB-C 4-wire socket | eg https://www.aliexpress.com/item/1005011984830819.html |
 | Push button switch | for USB programming |
 | BNC chassis socket | optional |
-| single row headers |
+| Single row headers |
+| Case | see 3D print file. Based on https://www.thingiverse.com/thing:7285232 |
 
 ### Pinout
 
