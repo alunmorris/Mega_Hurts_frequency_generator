@@ -10,7 +10,8 @@
 //  - turning changes the frequency, or the duty on the ratio screen,
 //  - a short PUSH switches between the frequency and the ratio (duty) screens,
 //  - a long PUSH returns to the menu.
-// In the menu a long PUSH switches the output on or off.
+// Opening a band switches the output on, as does a long PUSH in the menu. Once
+// on, the output stays on.
 #include <ch32v20x.h>
 #include <FreqPlan.h>
 
@@ -224,26 +225,25 @@ void changePlan(const fp::Plan& newPlan) {
   outputOn = true;
 }
 
-void toggleOutput() {
-  if (outputOn) {
-    output::stop();
-  } else {
-    output::apply(plan);
-  }
-  outputOn = !outputOn;
+// Switch the output on if it is off. It is never switched off once running.
+void switchOutputOn() {
+  if (outputOn) return;
+  output::apply(plan);
+  outputOn = true;
 }
 
 // ---- Menu -------------------------------------------------------------------
 
 // Open the tuning screen near the chosen band. If the frequency is already
-// inside it, keep that; otherwise start from the band's lower end. A running
-// output follows the move.
+// inside it, keep that; otherwise start from the band's lower end. Opening a
+// band switches the output on, so the signal is there from the first press.
 void enterBand(int index) {
   const Band& band = kBands[index];
   const bool outside = plan.freq < band.lo * (1 - kBandTolerance) || plan.freq > band.hi * (1 + kBandTolerance);
   if (outside) {
-    plan = fp::makePlan(band.lo, wantDuty);
-    if (outputOn) output::apply(plan);
+    changePlan(fp::makePlan(band.lo, wantDuty));
+  } else if (!outputOn) {
+    changePlan(plan);
   }
   screen = SCREEN_FREQ;
 }
@@ -268,7 +268,7 @@ void handleMenu() {
       dirty = true;
       break;
     case input::PRESS_LONG:
-      toggleOutput();
+      switchOutputOn();
       dirty = true;
       break;
     case input::PRESS_NONE:

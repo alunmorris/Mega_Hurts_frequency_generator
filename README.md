@@ -1,4 +1,4 @@
-# Mega_Hurts frequency generator
+# Mega Hurts frequency generator
 
 A square wave generator built on a CH32V203F6P6 (RISC-V, 32 KB flash, 10 KB RAM).
 It produces 1 Hz to 30 MHz with an adjustable duty cycle, and is controlled by
@@ -34,8 +34,7 @@ The pins are defined in `src/config.h`. If you move the encoder, its EXTI line
 and pin source there must be changed with it, and the interrupt handler in
 `src/Input.cpp` must cover the new lines.
 
-At the top of the range (30 MHz) the pin edges are poor, so check the output on
-a scope.
+At the top of the range (30 MHz) the output edges are poor due to the slew rate of the chip.
 
 ## Using it
 
@@ -46,13 +45,13 @@ can take the frequency anywhere from 1 Hz to 30 MHz.
 
 | Screen | Turn | Short PUSH | Long PUSH (600 ms) |
 |---|---|---|---|
-| Menu | Move the highlight | Open the band | Output on / off |
+| Menu | Move the highlight | Open the band | Output on |
 | Frequency | Change the frequency | Go to the ratio screen | Back to the menu |
 | Ratio | Change the duty | Go to the frequency screen | Back to the menu |
 
 - The output follows the encoder at once; there is nothing to confirm.
-- The output is off at power-on. Changing the frequency or the duty turns it on,
-  and a long press in the menu switches it on or off. The header of the menu
+- The output is off at power-on. Opening a band, changing the frequency or the
+  duty, or a long press in the menu turns it on, and it then stays on. The header of the menu
   shows the current state, frequency and duty.
 - The encoder accelerates: a slow turn steps by one, a fast spin by up to 60.
   One step is three significant digits of the frequency.
