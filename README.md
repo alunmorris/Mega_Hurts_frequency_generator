@@ -16,6 +16,10 @@ a rotary encoder with a push button and a 128x64 SH1106 OLED.
 | CH32V203F6P6 | TSSOP-20 |
 | SH1106 128x64 OLED | I2C, bit-banged; the module supplies the pull-ups |
 | EC11 rotary encoder with push button | Switches go to GND, the internal pull-ups are used |
+| USB-C 4-wire socket | eg https://www.aliexpress.com/item/1005011984830819.html |
+| Push button switch | for USB programming |
+| BNC chassis socket | optional |
+| single row headers |
 
 ### Pinout
 
