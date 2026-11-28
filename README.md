@@ -82,7 +82,7 @@ Two builds differ only in the clock source:
 | Environment | Clock |
 |---|---|
 | `ch32v203f6p6` (default) | Internal oscillator, about 1% accurate, no crystal needed |
-| `ch32v203f6p6_crystal` | 12 MHz crystal on OSC_IN / OSC_OUT (pins 2 and 3), for an accurate output frequency |
+| `ch32v203f6p6_crystal` | 8 MHz crystal on OSC_IN / OSC_OUT (pins 2 and 3), for an accurate output frequency |
 
 Select the second one with `pio run -e ch32v203f6p6_crystal -t upload`. The
 firmware checks `SystemCoreClock` at start-up and shows `CLOCK MISMATCH` instead
