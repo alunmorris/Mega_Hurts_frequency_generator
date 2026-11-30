@@ -3,6 +3,7 @@
 A square wave generator built on a CH32V203F6P6 (RISC-V, 32 KB flash, 10 KB RAM).
 It produces 1 Hz to 30 MHz with an adjustable duty cycle, and is controlled by
 a rotary encoder with a push button and a 128x64 SH1106 OLED.
+<img width="2572" height="1721" alt="IMG_20261128_130241178~2" src="https://github.com/user-attachments/assets/42f1c6b0-bcb4-4601-bc3c-96473c47a881" />
 
 - **Frequency:** 1 Hz to 30 MHz, from a 120 MHz timer clock
 - **Duty:** adjustable in 1% steps (at least one timer count), shown to 0.01%
@@ -10,6 +11,7 @@ a rotary encoder with a push button and a 128x64 SH1106 OLED.
 - **Controls:** one encoder with a push button, nothing else
 
 ## Hardware
+<img width="3808" height="2019" alt="IMG_20261128_130248753_HDR~2" src="https://github.com/user-attachments/assets/926a0241-ca8f-464f-b25e-14b137ae2fd6" />
 
 | Part | Notes |
 |---|---|
@@ -21,6 +23,9 @@ a rotary encoder with a push button and a 128x64 SH1106 OLED.
 | BNC chassis socket | optional |
 | Single row headers |
 | Case | see 3D print file. Based on https://www.thingiverse.com/thing:7285232 |
+<img width="4096" height="3072" alt="IMG_20261128_125912466_HDR" src="https://github.com/user-attachments/assets/b74aaa90-d38b-46ee-b367-73ff0e049da8" />
+<img width="2093" height="3194" alt="IMG_20261128_125428426_HDR" src="https://github.com/user-attachments/assets/d453493d-4f94-4e51-931b-88bc029fbfc0" />
+<img width="2282" height="3309" alt="IMG_20261128_125435944_HDR" src="https://github.com/user-attachments/assets/a7c86112-2b31-4f40-bba0-e8f25f0ba3e9" />
 
 ### Pinout
 
