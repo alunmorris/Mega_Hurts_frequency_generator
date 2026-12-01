@@ -5,9 +5,9 @@ It produces 1 Hz to 30 MHz with an adjustable duty cycle, and is controlled by
 a rotary encoder with a push button and a 128x64 SH1106 OLED.
 
 Firmware by Alun Morris and Claude Code.
-<img width="3332" height="2744" alt="IMG_20261201_104113849_HDR~2" src="https://github.com/user-attachments/assets/60ef0e55-e7bb-4123-a6aa-4efb2db09d05" />
+<img width="3636" height="2388" alt="IMG_20261201_171846052_HDR~2" src="https://github.com/user-attachments/assets/b63ff992-4a90-4d8d-986d-085ce5556b03" />
 
-[Video on YouTube](https://youtu.be/k0-9XOCUiHo)
+[Demo video on YouTube](https://youtu.be/k0-9XOCUiHo)
 - **Frequency:** 1 Hz to 30 MHz, from a 120 MHz timer clock
 - **Duty:** adjustable in 1% steps (at least one timer count), shown to 0.01%
 - **Output:** PA0, TIM2 channel 1 in PWM mode, so the wave is made in hardware
@@ -18,13 +18,14 @@ Firmware by Alun Morris and Claude Code.
 
 | Part | Notes |
 |---|---|
-| CH32V203F6P6 | TSSOP-20 |
+| CH32V203F6P6 | TSSOP-20 or a dev board |
 | SH1106 128x64 OLED | I2C, bit-banged; the module supplies the pull-ups |
 | EC11 rotary encoder with push button | Switches go to GND, the internal pull-ups are used |
 | USB-C 4-wire socket | eg https://www.aliexpress.com/item/1005011984830819.html |
 | Push button switch | for USB programming |
 | BNC chassis socket | optional |
 | Single row headers |
+| Crystal | optional, for high accuracy |
 | Case | see 3D print file. Based on https://www.thingiverse.com/thing:7285232 |
 <img width="4096" height="3072" alt="IMG_20261128_125912466_HDR" src="https://github.com/user-attachments/assets/b74aaa90-d38b-46ee-b367-73ff0e049da8" />
 <img width="2093" height="3194" alt="IMG_20261128_125428426_HDR" src="https://github.com/user-attachments/assets/d453493d-4f94-4e51-931b-88bc029fbfc0" />
