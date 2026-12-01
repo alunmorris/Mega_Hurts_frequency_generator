@@ -3,8 +3,11 @@
 A square wave generator built on a CH32V203F6P6 (RISC-V, 32 KB flash, 10 KB RAM).
 It produces 1 Hz to 30 MHz with an adjustable duty cycle, and is controlled by
 a rotary encoder with a push button and a 128x64 SH1106 OLED.
-<img width="2572" height="1721" alt="IMG_20261128_130241178~2" src="https://github.com/user-attachments/assets/42f1c6b0-bcb4-4601-bc3c-96473c47a881" />
 
+Firmware by Alun Morris and Claude Code.
+<img width="3332" height="2744" alt="IMG_20261201_104113849_HDR~2" src="https://github.com/user-attachments/assets/60ef0e55-e7bb-4123-a6aa-4efb2db09d05" />
+
+[Video on YouTube](https://youtu.be/k0-9XOCUiHo)
 - **Frequency:** 1 Hz to 30 MHz, from a 120 MHz timer clock
 - **Duty:** adjustable in 1% steps (at least one timer count), shown to 0.01%
 - **Output:** PA0, TIM2 channel 1 in PWM mode, so the wave is made in hardware
