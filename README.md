@@ -143,3 +143,8 @@ values. 120 MHz was chosen rather than the chip's 144 MHz because it divides
 evenly into 5 MHz, 10 MHz and the other round frequencies. The top frequency is
 limited by a minimum of 4 counts per period, which gives 25, 50 or 75% duty at
 30 MHz. `FreqPlan`'s `kTimerClockHz` must match the build's system clock.
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The vendored U8g2 library in `lib/u8g2` keeps its
+own licence (`lib/u8g2/LICENSE`).
